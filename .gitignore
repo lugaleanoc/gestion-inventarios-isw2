@@ -12,3 +12,10 @@ venv/
 Thumbs.db
 .vscode/
 .idea/
+
+# Postman: solo se versiona la coleccion exportada
+# (docs/postman/JAK_Inventory.postman_collection.json).
+# Lo demas lo crea Postman al abrir la carpeta como espacio de trabajo.
+.postman/
+/postman/
+docs/postman/*/
