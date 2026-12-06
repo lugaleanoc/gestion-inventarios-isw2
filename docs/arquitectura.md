@@ -6,7 +6,7 @@ comunican por REST y se despliegan en Kubernetes.
 
 Este documento describe la arquitectura tal como quedó implementada en la
 Entrega 4. Los contratos de cada API están en `docs/api/` y el manual de
-instalación en `k8s/README.md`.
+instalación en `docs/instalacion.md`.
 
 ## 1. Vista general
 
