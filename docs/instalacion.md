@@ -39,6 +39,42 @@ minikube addons enable metrics-server    # lo necesita el escalado automático
 
 Con menos memoria los pods empiezan a morir por falta de recursos.
 
+### Si minikube no arranca: Kubernetes de Docker Desktop
+
+En un computador con poca memoria (se probó en uno de 7,7 GB) minikube no
+arranca: con `--memory=6144` dice `Docker Desktop has only ...MB memory`, y
+bajando la memoria puede fallar con `unable to execute icacls` o
+`K8S_INVALID_CERT_HOSTNAME`. La alternativa es el Kubernetes que trae Docker
+Desktop. Los manifiestos son los mismos.
+
+1. Docker Desktop → Settings → Kubernetes → Enable Kubernetes (modo
+   kubeadm) → Apply & restart. Tarda unos minutos.
+2. Comprobar:
+
+```bash
+kubectl config use-context docker-desktop
+kubectl get nodes        # docker-desktop   Ready
+```
+
+Qué cambia respecto a minikube:
+
+- **Imágenes:** no se usa `docker-env`. Lo que se construye con
+  `docker build` ya lo ve el clúster, así que el paso 3 se reduce a los
+  ocho `docker build`.
+- **Gateway:** queda en `http://localhost:30080`, sin `minikube service`.
+- **metrics-server:** no viene incluido. Se instala una vez y se le permiten
+  los certificados locales:
+
+```bash
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+kubectl patch deployment metrics-server -n kube-system --type=json \
+  -p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+```
+
+- **Memoria:** con 8 GB de RAM conviene bajar las réplicas a una por
+  servicio con `kubectl scale deployment --all --replicas=1 -n jak-inventory`.
+  El HPA del Gateway vuelve a subirlas si hace falta.
+
 ## 3. Construir las imágenes dentro de minikube
 
 minikube tiene su propio Docker y no ve las imágenes del Docker del
@@ -172,7 +208,42 @@ curl -s $URL/api/inventario/categorias -H "Authorization: Bearer $TOKEN"
 
 ### Proveedores, Reportes y API Gateway
 
-<!-- Kevin: qué revisar en estos tres, incluida la URL del NodePort. -->
+Los tres corren con dos réplicas, leen la base con las variables en inglés
+(`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`) y sus
+credenciales están en el Secret `<servicio>-secret`.
+
+**Proveedores** usa la base `proveedores_db`. Sus tablas las crea
+`init_db.py` antes de Gunicorn. Se comprueba mirando el log:
+
+```bash
+kubectl logs deployment/proveedores-service -n jak-inventory | head -3
+```
+
+Debe decir `Base de datos lista`. Para la demo, el proveedor se crea por el
+Gateway (paso 4 del recorrido).
+
+**Reportes** no guarda datos propios: consulta a Configuración, Ventas,
+Balance, Inventario y Reposición por las URLs de su ConfigMap
+(`reportes-config`) y guarda la respuesta en caché 60 segundos
+(`CACHE_TTL_SEGUNDOS`). Si un servicio no contesta, responde igual e indica
+cuál falló en `fuentesNoDisponibles`.
+
+```bash
+curl -s $URL/api/reportes/dashboard -H "Authorization: Bearer $TOKEN"
+```
+
+**API Gateway** es el único servicio expuesto: `gateway-service` es de tipo
+NodePort en el puerto `30080`. Su Secret trae el `JWT_SECRET` (el valor del
+repositorio es solo de desarrollo) y su ConfigMap las URLs de los demás
+servicios, los reintentos y el cortacircuitos. Se comprueba así:
+
+```bash
+curl $URL/health
+```
+
+Debe responder `{"estado":"ok","servicio":"api-gateway"}`. Con Docker
+Desktop, `URL` es `http://localhost:30080`; con minikube, la dirección que
+imprime `minikube service gateway-service -n jak-inventory --url`.
 
 ## 8. Escalar
 
@@ -189,6 +260,11 @@ cuando el uso de CPU pasa del 70 %.
 ```bash
 kubectl get hpa -n jak-inventory -w
 ```
+El HPA tarda cerca de un minuto en subir réplicas y unos cinco en bajarlas
+cuando termina la carga. No se escala el Gateway a mano: el HPA lo corrige.
+En una prueba con 300 usuarios entrando a la vez, el Gateway pasó de 2 a 6
+réplicas y volvió a 2 (registro en `perf-tests/kevin/evidencia-hpa.txt`).
+Si `TARGETS` dice `<unknown>`, mira la sección 10.
 
 ## 9. Apagar
 
@@ -251,3 +327,20 @@ kubectl rollout restart deployment inventario-service -n jak-inventory
 kubectl delete namespace jak-inventory
 minikube delete && minikube start --cpus=4 --memory=6144
 ```
+**`kubectl` dice `certificate has expired or is not yet valid`, o Kubernetes
+no arranca en Docker Desktop.** El reloj de Windows estaba desajustado
+cuando se creó el clúster, y los certificados quedaron con fecha futura. Se
+sincroniza la hora (Configuración → Hora e idioma → Sincronizar ahora) y se
+recrea el clúster con Settings → Kubernetes → Reset Kubernetes Cluster. Las
+imágenes no se pierden.
+
+**El HPA muestra `<unknown>/70%`.** metrics-server no está instalado, o
+todavía no tiene datos. Se espera un minuto; si sigue igual,
+`kubectl top pods -n jak-inventory` dice si hay métricas. En Docker Desktop
+hace falta el parche `--kubelet-insecure-tls` de la sección 2.
+
+**Un pod del Gateway se reinicia bajo carga.** Con el Gateway saturado, la
+sonda `liveness` no recibe respuesta a tiempo y Kubernetes lo reinicia (código
+de salida 137). Se confirma con
+`kubectl describe pod <pod> -n jak-inventory | grep -i -A3 "last state"`. El
+manifiesto ya tiene tiempos de espera más amplios (`timeoutSeconds: 5`).
