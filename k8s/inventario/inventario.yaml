@@ -1,0 +1,122 @@
+# Manifiestos de Kubernetes del microservicio de Inventario (RNF04).
+#
+#   kubectl apply -f k8s/base/            primero el namespace
+#   kubectl apply -f k8s/mysql/           luego la base de datos
+#   kubectl apply -f k8s/inventario/      y por ultimo este archivo
+#
+# Un archivo puede contener varios objetos separados por "---".
+#
+# La base de datos ya no esta aqui: los ocho microservicios usan el mismo
+# servidor MySQL, y dentro de el cada uno tiene su propia base y su propio
+# usuario, sin permisos sobre las de los demas. El aislamiento sigue siendo
+# real (ningun servicio puede leer la base de otro) y el cluster pasa de
+# tres pods de base de datos a uno solo, que es lo que cabe en Minikube.
+---
+# ConfigMap: configuracion que NO es secreta. Se monta como
+# variables de entorno dentro del contenedor, asi la imagen no lleva nada fijo.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: inventario-config
+  namespace: jak-inventory
+data:
+  NOMBRE_SERVICIO: "inventario"
+  DB_HOST: "mysql"                # el Service del MySQL compartido
+  DB_PUERTO: "3306"
+  DB_NOMBRE: "inventario_db"
+  # Las tablas las crea init_db.py al arrancar el contenedor, antes de
+  # Gunicorn, asi que la aplicacion no debe volver a crearlas.
+  CREAR_TABLAS: "false"
+  CONFIGURACION_URL: "http://configuracion-service:8000"
+  PROVEEDORES_URL: "http://proveedores-service:8000"
+  REPOSICION_URL: "http://reposicion-service:8000"
+  STOCK_MINIMO_POR_DEFECTO: "5"
+---
+# Secret: usuario y clave de la base. En un proyecto real no se sube al
+# repositorio; aqui va con valores de ejemplo para poder desplegar en clase.
+# Son los mismos que crea docker/mysql/init.sql.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: inventario-secret
+  namespace: jak-inventory
+type: Opaque
+stringData:
+  DB_USUARIO: "inventario"
+  DB_CLAVE: "inventario"
+---
+# El microservicio. Dos replicas: Kubernetes reparte las peticiones entre
+# las dos y, si una se cae, la otra sigue atendiendo (RNF05).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventario-service
+  namespace: jak-inventory
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: inventario-service
+  template:
+    metadata:
+      labels:
+        app: inventario-service
+    spec:
+      # initContainer: se ejecuta antes que el contenedor principal y tiene
+      # que terminar bien para que el pod arranque. Sin esto, el servicio
+      # intenta crear las tablas antes de que MySQL acepte conexiones,
+      # falla y el pod queda reiniciandose.
+      initContainers:
+        - name: esperar-mysql
+          # mysql:8.0 ya esta en el cluster (la usa el pod de la base), asi
+          # que no descarga nada nuevo. Se conecta por TCP y no por socket:
+          # mientras MySQL ejecuta init.sql todavia no acepta conexiones TCP,
+          # asi que esto no lo da por listo antes de tiempo.
+          image: mysql:8.0
+          command:
+            - sh
+            - -c
+            - until mysqladmin ping -h mysql --silent; do echo "esperando a mysql"; sleep 2; done
+      containers:
+        - name: inventario
+          image: jak/inventario:1.0
+          # IfNotPresent = usa la imagen que ya esta en la maquina (Minikube)
+          # y solo la busca en un registro si no la encuentra.
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef: { name: inventario-config }
+            - secretRef: { name: inventario-secret }
+          # readiness: ¿puede recibir trafico? Mientras no responda, el
+          # Service no le manda peticiones.
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          # liveness: ¿sigue vivo? Si deja de responder, lo reinicia.
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            # requests = lo que reserva; limits = lo maximo que puede usar.
+            # Sin requests de CPU, el escalado automatico no tiene contra
+            # que calcular el porcentaje de uso.
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+# Service del microservicio: nombre interno inventario-service, puerto 8000.
+# ClusterIP, porque al sistema solo se entra por el API Gateway (RNF09).
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventario-service
+  namespace: jak-inventory
+spec:
+  type: ClusterIP
+  selector:
+    app: inventario-service
+  ports:
+    - port: 8000
+      targetPort: 8000

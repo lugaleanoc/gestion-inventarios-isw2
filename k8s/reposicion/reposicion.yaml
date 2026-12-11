@@ -1,0 +1,121 @@
+# Manifiestos de Kubernetes del microservicio de Reposicion (RNF04).
+#
+#   kubectl apply -f k8s/base/            primero el namespace
+#   kubectl apply -f k8s/mysql/           luego la base de datos
+#   kubectl apply -f k8s/reposicion/      y por ultimo este archivo
+#
+# Un archivo puede contener varios objetos separados por "---".
+#
+# La base de datos ya no esta aqui: los ocho microservicios usan el mismo
+# servidor MySQL, y dentro de el cada uno tiene su propia base y su propio
+# usuario, sin permisos sobre las de los demas.
+---
+# ConfigMap: configuracion que NO es secreta. Se monta como
+# variables de entorno dentro del contenedor, asi la imagen no lleva nada fijo.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: reposicion-config
+  namespace: jak-inventory
+data:
+  NOMBRE_SERVICIO: "reposicion"
+  DB_HOST: "mysql"                # el Service del MySQL compartido
+  DB_PUERTO: "3306"
+  DB_NOMBRE: "reposicion_db"
+  # Las tablas las crea init_db.py al arrancar el contenedor, antes de
+  # Gunicorn, asi que la aplicacion no debe volver a crearlas.
+  CREAR_TABLAS: "false"
+  INVENTARIO_URL: "http://inventario-service:8000"
+  PROVEEDORES_URL: "http://proveedores-service:8000"
+  CONFIGURACION_URL: "http://configuracion-service:8000"
+  FACTOR_REPOSICION: "3"
+  STOCK_MINIMO_POR_DEFECTO: "5"
+---
+# Secret: usuario y clave de la base. En un proyecto real no se sube al
+# repositorio; aqui va con valores de ejemplo para poder desplegar en clase.
+# Son los mismos que crea docker/mysql/init.sql.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: reposicion-secret
+  namespace: jak-inventory
+type: Opaque
+stringData:
+  DB_USUARIO: "reposicion"
+  DB_CLAVE: "reposicion"
+---
+# El microservicio.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reposicion-service
+  namespace: jak-inventory
+spec:
+  # Una replica: este servicio recibe mucho menos trafico que Inventario,
+  # porque solo actua cuando un producto baja del stock minimo.
+  # Si hiciera falta se sube con  kubectl scale  (RNF05).
+  replicas: 1
+  selector:
+    matchLabels:
+      app: reposicion-service
+  template:
+    metadata:
+      labels:
+        app: reposicion-service
+    spec:
+      # initContainer: se ejecuta antes que el contenedor principal y tiene
+      # que terminar bien para que el pod arranque. Sin esto, el servicio
+      # intenta crear las tablas antes de que MySQL acepte conexiones,
+      # falla y el pod queda reiniciandose.
+      initContainers:
+        - name: esperar-mysql
+          # mysql:8.0 ya esta en el cluster (la usa el pod de la base), asi
+          # que no descarga nada nuevo. Se conecta por TCP y no por socket:
+          # mientras MySQL ejecuta init.sql todavia no acepta conexiones TCP,
+          # asi que esto no lo da por listo antes de tiempo.
+          image: mysql:8.0
+          command:
+            - sh
+            - -c
+            - until mysqladmin ping -h mysql --silent; do echo "esperando a mysql"; sleep 2; done
+      containers:
+        - name: reposicion
+          image: jak/reposicion:1.0
+          # IfNotPresent = usa la imagen que ya esta en la maquina (Minikube)
+          # y solo la busca en un registro si no la encuentra.
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef: { name: reposicion-config }
+            - secretRef: { name: reposicion-secret }
+          # readiness: ¿puede recibir trafico? Mientras no responda, el
+          # Service no le manda peticiones.
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          # liveness: ¿sigue vivo? Si deja de responder, lo reinicia.
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            # requests = lo que reserva; limits = lo maximo que puede usar.
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+# Service del microservicio: nombre interno reposicion-service, puerto 8000.
+# ClusterIP, porque al sistema solo se entra por el API Gateway (RNF09).
+apiVersion: v1
+kind: Service
+metadata:
+  name: reposicion-service
+  namespace: jak-inventory
+spec:
+  type: ClusterIP
+  selector:
+    app: reposicion-service
+  ports:
+    - port: 8000
+      targetPort: 8000
