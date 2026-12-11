@@ -1,0 +1,2 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+POST,POST /api/proveedores,CatchResponseError('0: '),12,2026-12-11T20:39:32Z,2026-12-11T20:39:34Z
