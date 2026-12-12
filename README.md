@@ -417,13 +417,21 @@ sed -i 's/\r$//' tools/levantar_local.sh tools/apagar_local.sh
 ## Estructura del repositorio
 
 ```
-services/<servicio>/     código, Dockerfile y pruebas de cada microservicio
-docs/api/                los ocho contratos OpenAPI
-docs/entrega3/           documento de la entrega
-k8s/                     manifiestos de Kubernetes (previstos para la Entrega 4)
-perf-tests/<nombre>/     pruebas de rendimiento de cada integrante
-tools/                   utilidades: prueba de humo del sistema, mocks, Postman
-bitacora/                bitácora de uso de IA
-docker-compose.yml       levanta todo el sistema
+services/<servicio>/        código, Dockerfile y pruebas de cada microservicio
+docs/api/                   los ocho contratos OpenAPI
+docs/postman/               colección de Postman
+docs/arquitectura.md        arquitectura del sistema
+docs/instalacion.md         manual de instalación en Kubernetes
+k8s/base/                   el namespace jak-inventory
+k8s/mysql/                  el servidor MySQL compartido y su volumen
+k8s/<servicio>/             ConfigMap, Secret, Deployment y Service de cada
+                            microservicio (el Gateway además trae el HPA)
+k8s/README.md               orden de aplicación de los manifiestos
+docker/mysql/               script de inicio de MySQL
+perf-tests/<nombre>/        pruebas de rendimiento de cada integrante
+tools/                      utilidades: prueba de humo del sistema, generador
+                            de la colección de Postman, scripts para levantar
+                            y apagar en local, y servicios simulados (mocks)
+docker-compose.yml          levanta todo el sistema
 docker-compose.pruebas.yml  abre puertos, solo para medir y ver los Swagger
 ```
