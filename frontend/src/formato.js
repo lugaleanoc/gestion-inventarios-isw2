@@ -23,6 +23,8 @@ export function fechaHora(iso) {
 
 export function fechaCorta(iso) {
   if (!iso) return "—";
+  const soloDia = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (soloDia) return `${soloDia[3]}/${soloDia[2]}/${soloDia[1]}`;
   return leerFecha(iso).toLocaleDateString("es-CO");
 }
 

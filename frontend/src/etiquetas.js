@@ -36,3 +36,22 @@ export const ORIGENES_BALANCE = [
 export function texto(lista, valor) {
   return lista.find((x) => x.valor === valor)?.texto ?? valor ?? "—";
 }
+
+export const ESTADOS_SOLICITUD = [
+  { valor: "pendiente", texto: "Pendiente" },
+  { valor: "aprobada", texto: "Aprobada" },
+  { valor: "rechazada", texto: "Rechazada" },
+  { valor: "en_orden", texto: "En orden" },
+  { valor: "recibida", texto: "Recibida" },
+];
+
+export const ORIGENES_SOLICITUD = [
+  { valor: "automatica", texto: "Automática" },
+  { valor: "manual", texto: "Manual" },
+];
+
+export const ESTADOS_ORDEN = [
+  { valor: "emitida", texto: "Emitida" },
+  { valor: "recibida", texto: "Recibida" },
+  { valor: "cancelada", texto: "Cancelada" },
+];
