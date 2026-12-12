@@ -168,7 +168,42 @@ curl -s $URL/api/inventario/categorias -H "Authorization: Bearer $TOKEN"
 
 ### Configuración, Ventas y Balance Diario
 
-<!-- Jasmin: qué revisar en estos tres y cómo comprobar que quedaron bien. -->
+Los tres arrancan con dos réplicas. Igual que en Inventario, las tablas las
+crea `init_db.py` antes de Gunicorn, así que no hay que sembrar nada.
+
+Lo que hay que revisar en los ConfigMap:
+
+| Servicio | Variable | Valor | Por qué importa |
+|---|---|---|---|
+| Ventas | `USAR_MOCK_INVENTARIO` | `"false"` | En `"true"` Ventas no llama a Inventario: inventa el precio y el stock. Solo sirve para las pruebas de rendimiento. |
+| Ventas | `INVENTARIO_URL`, `BALANCE_URL` | `http://inventario-service:8000`, `http://balance-service:8000` | Si el nombre del Service no coincide, toda venta responde 503. |
+| Ventas | `TIMEOUT_SEGUNDOS`, `MAX_INTENTOS` | `"3"`, `"3"` | Cuánto espera Ventas a Inventario y a Balance, y cuántas veces lo intenta. |
+| Configuración | `STOCK_MINIMO_POR_DEFECTO` | `"5"` | Solo se usa si la empresa todavía no está registrada; después manda el valor de la empresa. |
+
+Ventas depende de Inventario y de Balance, por eso se aplica en el nivel 3.
+Si Balance no responde, la venta no se pierde: queda confirmada con
+`estadoBalance: "pendiente"` y el ingreso se reenvía después con
+`POST /api/ventas/{ventaId}/reintento-balance`.
+
+Comprobación rápida, ya con el token de administrador:
+
+```bash
+FECHA=$(TZ=America/Bogota date +%F)
+
+# Configuración: siempre responde, aunque el producto no exista
+curl -s $URL/api/configuracion/stock-minimo/1 -H "Authorization: Bearer $TOKEN"
+
+# Ventas: totales del mes por canal y medio de pago
+curl -s $URL/api/ventas/resumen -H "Authorization: Bearer $TOKEN"
+
+# Balance Diario: la fecha es obligatoria
+curl -s "$URL/api/balance/diario?fecha=$FECHA" -H "Authorization: Bearer $TOKEN"
+```
+
+Las tres deben responder 200. El recorrido completo está en la colección de
+Postman: primero las carpetas 01 (registro y login) y 07 (la demo, que crea
+el local, el producto y una venta), y después 08 Configuración, 09 Ventas y
+10 Balance Diario.
 
 ### Proveedores, Reportes y API Gateway
 
