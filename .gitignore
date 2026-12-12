@@ -6,6 +6,8 @@ venv/
 
 # Configuracion local con claves: nunca se sube al repositorio
 .env
+# Token del Gateway que generan las pruebas de rendimiento: es un JWT valido.
+perf-tests/*/token_gateway.json
 
 # Sistema operativo y editores
 .DS_Store
@@ -13,6 +15,9 @@ Thumbs.db
 .vscode/
 .idea/
 
+# Postman: solo se versiona la coleccion exportada
+# (docs/postman/JAK_Inventory.postman_collection.json).
+# Lo demas lo crea Postman al abrir la carpeta como espacio de trabajo.
 .postman/
 /postman/
 docs/postman/*/
