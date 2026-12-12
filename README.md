@@ -258,7 +258,7 @@ Esa sola petición hace tres cosas:
 curl -s "$URL/api/inventario/stock/productos/1" \
   -H "Authorization: Bearer $TOKEN"          # el stock bajó de 12 a 7
 
-curl -s "$URL/api/balance/diario?localId=1" \
+curl -s "$URL/api/balance/diario?localId=1&fecha=$(date +%F)" \
   -H "Authorization: Bearer $TOKEN"          # el ingreso quedó registrado
 
 curl -s $URL/api/inventario/alertas \
@@ -288,13 +288,14 @@ curl -s -X POST $URL/api/reposicion/ordenes \
 
 curl -s -X POST $URL/api/reposicion/ordenes/1/recepcion \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"bodegaId":1,"cantidadRecibida":30}'
+  -d '{"bodegaId":1,"cantidadRecibida":23}'
 
 curl -s "$URL/api/inventario/stock/productos/1" \
-  -H "Authorization: Bearer $TOKEN"          # el stock subió a 37
+  -H "Authorization: Bearer $TOKEN"          # el stock subió a 30
 ```
 
 El círculo se cierra: una venta terminó en una orden de compra recibida.
+La orden es por 23 unidades (la cantidad sugerida) y la recepción debe coincidir: el stock queda en 7 + 23 = 30.
 
 ### Paso 10 — Aislamiento de fallos
 
@@ -313,6 +314,8 @@ curl -s $URL/api/reportes/dashboard -H "Authorization: Bearer $TOKEN"
 
 Responde igual, con `fuentesNoDisponibles` indicando que Balance no contestó.
 **La caída de un servicio no crítico no tumba el sistema** (RNF18).
+
+Nota: Reportes guarda las respuestas en caché 60 s (`CACHE_TTL_SEGUNDOS`), así que `fuentesNoDisponibles` puede tardar hasta un minuto en aparecer tras apagar Balance. Si no aparece, espera y repite la consulta.
 
 ```bash
 kubectl scale deployment balance-service --replicas=2 -n jak-inventory
