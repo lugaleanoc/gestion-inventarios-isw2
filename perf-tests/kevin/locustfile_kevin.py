@@ -1,4 +1,5 @@
 import os
+import threading
 import time
 import uuid
 
@@ -18,11 +19,40 @@ CABECERAS_DIRECTAS = {
 }
 
 
+TAMANO_GRUPO = int(os.getenv("JAK_PROVEEDORES_FIJOS", "10"))
+_candado = threading.Lock()
+_grupo_fijo = []
+
+
+def _asegurar_grupo_fijo(destino):
+    if _grupo_fijo:
+        return _grupo_fijo[0]
+    with _candado:
+        if not _grupo_fijo:
+            base, cabeceras = destino
+            for numero in range(TAMANO_GRUPO):
+                sufijo = uuid.uuid4().hex[:10]
+                r = requests.post(
+                    f"{base}/api/proveedores",
+                    json={"nombre": f"Proveedor fijo {numero} {sufijo}", "nit": f"FIJO-{sufijo}"},
+                    headers=cabeceras,
+                    timeout=30,
+                )
+                proveedor_id = r.json()["proveedorId"]
+                requests.post(
+                    f"{base}/api/proveedores/{proveedor_id}/productos",
+                    json={"productoId": 1, "precioCompra": 1000},
+                    headers=cabeceras,
+                    timeout=30,
+                )
+                _grupo_fijo.append(proveedor_id)
+    return _grupo_fijo[0]
+
+
 class UsuarioJak(HttpUser):
     wait_time = between(0.5, 1.5)
 
     _token = None
-    _proveedor_id = None
 
     @property
     def autorizacion(self):
@@ -32,23 +62,7 @@ class UsuarioJak(HttpUser):
 
     @property
     def proveedor_id(self):
-        if self._proveedor_id is None:
-            base, cabeceras = self._destino("proveedores")
-            sufijo = uuid.uuid4().hex[:10]
-            r = requests.post(
-                f"{base}/api/proveedores",
-                json={"nombre": f"Proveedor base {sufijo}", "nit": f"BASE-{sufijo}"},
-                headers=cabeceras,
-                timeout=30,
-            )
-            self._proveedor_id = r.json()["proveedorId"]
-            requests.post(
-                f"{base}/api/proveedores/{self._proveedor_id}/productos",
-                json={"productoId": 1, "precioCompra": 1000},
-                headers=cabeceras,
-                timeout=30,
-            )
-        return self._proveedor_id
+        return _asegurar_grupo_fijo(self._destino("proveedores"))
 
     def _destino(self, servicio):
         if MODO == "directo" and servicio == "proveedores":

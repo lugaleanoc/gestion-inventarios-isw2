@@ -281,3 +281,37 @@ class PruebasProveedores(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_conexion_mysql_se_reutiliza_en_el_mismo_hilo(monkeypatch):
+    from app import db
+
+    class FalsaConexion:
+        def __init__(self):
+            self.pings = 0
+            self.cerrada = False
+
+        def ping(self, reconnect=True):
+            self.pings += 1
+
+        def rollback(self):
+            pass
+
+        def close(self):
+            self.cerrada = True
+
+    creadas = []
+
+    def falsa_conectar(cfg):
+        conexion = FalsaConexion()
+        creadas.append(conexion)
+        return conexion
+
+    monkeypatch.setattr(db, "_conectar", falsa_conectar)
+    db._local.conn = None
+    primera = db._conexion_reutilizable({"driver": "mysql"})
+    segunda = db._conexion_reutilizable({"driver": "mysql"})
+    assert primera is segunda
+    assert len(creadas) == 1
+    assert primera.pings == 1
+    db._local.conn = None

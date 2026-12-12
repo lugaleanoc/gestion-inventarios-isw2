@@ -5,7 +5,7 @@ import sys
 
 from escenarios import PRUEBAS, TIPOS
 
-CARPETA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "resultados")
+CARPETA = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.getenv("JAK_RESULTADOS", "resultados"))
 LIMITE_P95_MS = 2000
 LIMITE_ERROR = 0.01
 

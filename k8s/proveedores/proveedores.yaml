@@ -1,0 +1,78 @@
+# k8s/proveedores/proveedores.yaml
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: proveedores-config
+  namespace: jak-inventory
+data:
+  NOMBRE_SERVICIO: "proveedores"
+  DB_HOST: "mysql"
+  DB_PORT: "3306"
+  DB_NAME: "proveedores_db"
+  CREAR_TABLAS: "false"
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: proveedores-secret
+  namespace: jak-inventory
+type: Opaque
+stringData:
+  DB_USER: "proveedores"
+  DB_PASSWORD: "proveedores"
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: proveedores-service
+  namespace: jak-inventory
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: proveedores-service
+  template:
+    metadata:
+      labels:
+        app: proveedores-service
+    spec:
+      initContainers:
+        - name: esperar-mysql
+          image: mysql:8.0
+          command: ['sh', '-c', 'until mysqladmin ping -h mysql --silent; do echo esperando; sleep 2; done']
+      containers:
+        - name: proveedores
+          image: jak/proveedores:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef: { name: proveedores-config }
+            - secretRef: { name: proveedores-secret }
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 45
+            periodSeconds: 20
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: proveedores-service
+  namespace: jak-inventory
+spec:
+  type: ClusterIP
+  selector:
+    app: proveedores-service
+  ports:
+    - port: 8000
+      targetPort: 8000
