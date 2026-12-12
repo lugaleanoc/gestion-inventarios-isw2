@@ -258,7 +258,7 @@ Esa sola petición hace tres cosas:
 curl -s "$URL/api/inventario/stock/productos/1" \
   -H "Authorization: Bearer $TOKEN"          # el stock bajó de 12 a 7
 
-curl -s "$URL/api/balance/diario?localId=1" \
+curl -s "$URL/api/balance/diario?localId=1&fecha=$(date +%F)" \
   -H "Authorization: Bearer $TOKEN"          # el ingreso quedó registrado
 
 curl -s $URL/api/inventario/alertas \
@@ -288,13 +288,14 @@ curl -s -X POST $URL/api/reposicion/ordenes \
 
 curl -s -X POST $URL/api/reposicion/ordenes/1/recepcion \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"bodegaId":1,"cantidadRecibida":30}'
+  -d '{"bodegaId":1,"cantidadRecibida":23}'
 
 curl -s "$URL/api/inventario/stock/productos/1" \
-  -H "Authorization: Bearer $TOKEN"          # el stock subió a 37
+  -H "Authorization: Bearer $TOKEN"          # el stock subió a 30
 ```
 
 El círculo se cierra: una venta terminó en una orden de compra recibida.
+La orden es por 23 unidades (la cantidad sugerida) y la recepción debe coincidir: el stock queda en 7 + 23 = 30.
 
 ### Paso 10 — Aislamiento de fallos
 
@@ -313,6 +314,8 @@ curl -s $URL/api/reportes/dashboard -H "Authorization: Bearer $TOKEN"
 
 Responde igual, con `fuentesNoDisponibles` indicando que Balance no contestó.
 **La caída de un servicio no crítico no tumba el sistema** (RNF18).
+
+Nota: Reportes guarda las respuestas en caché 60 s (`CACHE_TTL_SEGUNDOS`), así que `fuentesNoDisponibles` puede tardar hasta un minuto en aparecer tras apagar Balance. Si no aparece, espera y repite la consulta.
 
 ```bash
 kubectl scale deployment balance-service --replicas=2 -n jak-inventory
@@ -383,16 +386,21 @@ El detalle está en [`docs/instalacion.md`](docs/instalacion.md). Lo más común
 ## Estructura del repositorio
 
 ```
-services/<servicio>/      código, Dockerfile y pruebas de cada microservicio
-k8s/<servicio>/           manifiestos de Kubernetes
-k8s/README.md             orden de aplicación y comandos mínimos
-docs/arquitectura.md      arquitectura final del sistema
-docs/instalacion.md       manual de instalación completo
-docs/api/                 los ocho contratos OpenAPI
-docs/postman/             colección de pruebas de la API
-perf-tests/<nombre>/      pruebas de rendimiento de cada integrante
-bitacora/                 bitácora de uso de IA y reflexión final
-tools/                    prueba de humo del sistema, mocks y utilidades
-docker-compose.yml        entorno de desarrollo local
-docker-compose.pruebas.yml  abre puertos, solo para medir
+services/<servicio>/        código, Dockerfile y pruebas de cada microservicio
+docs/api/                   los ocho contratos OpenAPI
+docs/postman/               colección de Postman
+docs/arquitectura.md        arquitectura final del sistema
+docs/instalacion.md         manual de instalación en Kubernetes
+k8s/base/                   el namespace jak-inventory
+k8s/mysql/                  el servidor MySQL compartido y su volumen
+k8s/<servicio>/             ConfigMap, Secret, Deployment y Service de cada
+                            microservicio (el Gateway además trae el HPA)
+k8s/README.md               orden de aplicación de los manifiestos
+docker/mysql/               script de inicio de MySQL
+perf-tests/<nombre>/        pruebas de rendimiento de cada integrante
+tools/                      utilidades: prueba de humo del sistema, generador
+                            de la colección de Postman, scripts para levantar
+                            y apagar en local, y servicios simulados (mocks)
+docker-compose.yml          levanta todo el sistema
+docker-compose.pruebas.yml  abre puertos, solo para medir y ver los Swagger
 ```

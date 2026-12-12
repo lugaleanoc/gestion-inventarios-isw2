@@ -76,3 +76,35 @@ La Entrega 3 propuso tres optimizaciones y una hipótesis para validar en la Ent
 | Reutilizar conexiones a MySQL y agregar `--threads` en Proveedores | Hecho | E3 cumple en estrés (p95 de 3.000 a 1.200 ms). |
 | Repetir el estrés con más workers en el Gateway y medir con y sin Gateway | No se hizo | No hubo tiempo; la medición de E2 a 176 peticiones por segundo por el Gateway ya descarta que este fuera el tope de 58. |
 | Hipótesis: el límite está en el Gateway | Refutada para E2 | Ver sección 4. |
+
+## 7. Escalado automático en Kubernetes (HPA)
+
+### Qué se probó
+
+El Gateway tiene un HorizontalPodAutoscaler (`gateway-hpa`) con 2 réplicas mínimas, 6 máximas y objetivo de 70 % de CPU. El clúster fue Kubernetes de Docker Desktop (un solo nodo) con metrics-server. Se lanzó la prueba P03 (300 usuarios, 4 minutos) contra `http://localhost:30080` y se registró `kubectl get hpa -w` en `evidencia-hpa.txt` (captura en `evidencia-hpa.png`).
+
+### Qué pasó
+
+| Minuto | CPU del Gateway (objetivo 70 %) | Réplicas |
+|---|---|---|
+| 3 | 2 % | 2 |
+| 4 | 65 % | 2 |
+| 5 | 293 % | 2 |
+| 6 | 453 % | 4 |
+| 7 | 414 % | 6 |
+| 8 | 458 % | 6 |
+| 9 | 4 % (terminó la carga) | 6 |
+| 14 | 3 % | 2 |
+
+El HPA subió de 2 a 4 réplicas aproximadamente un minuto después de que el CPU superara el objetivo, llegó al máximo de 6 y bajó a 2 unos cinco minutos después de terminar la carga.
+
+### Limitaciones
+
+- **No hay métricas de latencia ni de errores de esta corrida.** Locust registró 0 requests: los 300 usuarios se quedaron bloqueados en el login (`requests.post` con timeout de 30 s). Lo que saturó al Gateway fue una avalancha de logins, no el tráfico normal. La carpeta `resultados-k8s` se descartó.
+- **El resultado no es comparable con las pruebas de Docker Compose.** Locust, MySQL, Docker y Kubernetes compartían un PC de 7,7 GB de RAM.
+- **Con 6 réplicas el CPU siguió en torno a 414-458 % del request.** Con un request de 100 m y un límite de 500 m, cada pod estaba cerca de su tope. No podemos afirmar si las réplicas extra mejoraron la latencia, porque no se midió.
+- **Dos pods del Gateway se reiniciaron una vez durante la carga** (código 137). La sonda `liveness` usaba el tiempo de espera por defecto (1 s) y Kubernetes mató al contenedor al no responder `/health` a tiempo. Se corrigió en el manifiesto (`timeoutSeconds: 5`, `failureThreshold: 5`), pero la prueba no se repitió después del cambio.
+
+### Conclusión
+
+El mecanismo de escalado automático funciona: el Gateway sube y baja réplicas según el CPU. Esta prueba no demuestra que Kubernetes mejore el rendimiento. Para eso haría falta repetirla evitando la avalancha de logins (por ejemplo, reutilizando un token) y en un equipo con más recursos.

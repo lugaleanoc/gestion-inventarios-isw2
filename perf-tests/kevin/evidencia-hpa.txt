@@ -1,0 +1,15 @@
+﻿NAME          REFERENCE                    TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+gateway-hpa   Deployment/gateway-service   cpu: 1%/70%   2         6         2          2m57s
+gateway-hpa   Deployment/gateway-service   cpu: 2%/70%   2         6         2          3m1s
+gateway-hpa   Deployment/gateway-service   cpu: 65%/70%   2         6         2          4m1s
+gateway-hpa   Deployment/gateway-service   cpu: 293%/70%   2         6         2          5m1s
+gateway-hpa   Deployment/gateway-service   cpu: 453%/70%   2         6         4          6m1s
+gateway-hpa   Deployment/gateway-service   cpu: 414%/70%   2         6         6          7m2s
+gateway-hpa   Deployment/gateway-service   cpu: 458%/70%   2         6         6          8m2s
+gateway-hpa   Deployment/gateway-service   cpu: 4%/70%     2         6         6          9m2s
+gateway-hpa   Deployment/gateway-service   cpu: 2%/70%     2         6         6          10m
+gateway-hpa   Deployment/gateway-service   cpu: 1%/70%     2         6         6          11m
+gateway-hpa   Deployment/gateway-service   cpu: 5%/70%     2         6         6          12m
+gateway-hpa   Deployment/gateway-service   cpu: 3%/70%     2         6         6          13m
+gateway-hpa   Deployment/gateway-service   cpu: 3%/70%     2         6         2          14m
+gateway-hpa   Deployment/gateway-service   cpu: 2%/70%     2         6         2          15m
