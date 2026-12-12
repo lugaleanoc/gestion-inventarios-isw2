@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import { api, borrarSesion, leerSesion, registrarAlExpirar } from "./api.js";
 import Acceso from "./pantallas/Acceso.jsx";
+import Configuracion from "./pantallas/Configuracion.jsx";
 import Inicio from "./pantallas/Inicio.jsx";
+import Proveedores from "./pantallas/Proveedores.jsx";
 
 // Cada entrada del menú es una pantalla. Las que aún no existen llevan el número
 // de la etapa en la que se construyen.
 const MENU = [
   { id: "inicio", titulo: "Inicio", pantalla: Inicio },
-  { id: "configuracion", titulo: "Configuración", etapa: 2 },
-  { id: "proveedores", titulo: "Proveedores", etapa: 2 },
+  { id: "configuracion", titulo: "Configuración", pantalla: Configuracion },
+  { id: "proveedores", titulo: "Proveedores", pantalla: Proveedores },
   { id: "inventario", titulo: "Inventario", etapa: 3 },
   { id: "ventas", titulo: "Ventas y balance", etapa: 4 },
   { id: "reposicion", titulo: "Reposición", etapa: 5 },

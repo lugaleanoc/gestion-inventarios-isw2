@@ -99,10 +99,14 @@ export async function api(ruta, { metodo = "GET", cuerpo, consulta } = {}) {
 
   if (!respuesta.ok) {
     if (respuesta.status === 401 && sesion && alExpirarSesion) alExpirarSesion();
+    const sinRespuesta = respuesta.status >= 500 && !datos?.detalle;
     throw new ErrorApi(
       respuesta.status,
       datos?.error || "ERROR",
-      datos?.detalle || `Error ${respuesta.status}`
+      datos?.detalle ||
+        (sinRespuesta
+          ? `El sistema no respondió correctamente (error ${respuesta.status}). Verifica que esté levantado.`
+          : `Error ${respuesta.status}`)
     );
   }
   return datos;

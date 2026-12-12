@@ -139,3 +139,52 @@ button {
   .lateral { flex-direction: row; flex-wrap: wrap; align-items: center; }
   .lateral nav { flex-direction: row; flex-wrap: wrap; flex: 1 1 100%; order: 3; }
 }
+
+/* Etapa 2: tablas, formularios y barras de herramientas */
+.campo select {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  font: inherit;
+  background: #fff;
+}
+.suave { color: var(--suave); font-size: 0.9rem; }
+.aviso.ok { background: #e7f5ee; color: var(--ok); }
+.ancho-auto { width: auto; padding: 9px 18px; }
+.neutro {
+  padding: 8px 14px;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--texto);
+}
+.neutro:hover:not(:disabled) { background: var(--fondo); }
+.neutro:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.pestanas.barra { flex-wrap: wrap; margin-bottom: 18px; }
+.pestanas.barra button { flex: 0 0 auto; padding: 8px 14px; }
+
+.herramientas { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
+.herramientas h3 { margin: 0; flex: 1; }
+.busqueda { display: flex; gap: 6px; }
+.busqueda input { padding: 8px 10px; border: 1px solid var(--borde); border-radius: 6px; font: inherit; }
+
+.formulario-caja { margin-bottom: 16px; }
+.rejilla-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 16px; }
+.botones { display: flex; gap: 8px; margin-top: 6px; }
+.casilla { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+
+.envoltura-tabla { overflow-x: auto; background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 10px; }
+.tabla { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.tabla th, .tabla td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--borde); }
+.tabla th { background: var(--fondo); font-weight: 600; color: var(--suave); }
+.tabla tr:last-child td { border-bottom: 0; }
+.tabla .acciones { display: flex; gap: 6px; justify-content: flex-end; white-space: nowrap; }
+.vacio { color: var(--suave); padding: 16px 0; }
+
+.pequeno { padding: 4px 10px; border: 1px solid var(--borde); border-radius: 6px; background: #fff; font-size: 0.85rem; }
+.pequeno:hover { background: var(--fondo); }
+.pequeno.peligro { color: var(--error); border-color: #f0c4bf; }
+
+.paginacion { display: flex; align-items: center; gap: 12px; margin-top: 14px; color: var(--suave); }
