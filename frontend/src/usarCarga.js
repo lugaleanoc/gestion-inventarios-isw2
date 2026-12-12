@@ -10,6 +10,11 @@ export function usarCarga(ruta, consulta) {
   const clave = JSON.stringify(consulta || {});
 
   const recargar = useCallback(async () => {
+    if (!ruta) {
+      setDatos(null);
+      setCargando(false);
+      return;
+    }
     setCargando(true);
     setError("");
     try {

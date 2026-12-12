@@ -55,3 +55,50 @@ export const ESTADOS_ORDEN = [
   { valor: "recibida", texto: "Recibida" },
   { valor: "cancelada", texto: "Cancelada" },
 ];
+
+export const FUENTES = {
+  configuracion: "Configuración",
+  ventas: "Ventas",
+  inventario: "Inventario",
+  reposicion: "Reposición",
+  balance: "Balance diario",
+};
+
+export const METRICAS_DASHBOARD = {
+  ventas_por_canal: { titulo: "Ventas por canal", dinero: true },
+  productos_baja_rotacion: { titulo: "Productos de baja rotación", dinero: false },
+  productos_agotados: { titulo: "Productos agotados", dinero: false },
+  estado_reposiciones: { titulo: "Estado de las reposiciones", dinero: false },
+  balance_diario: { titulo: "Balance diario", dinero: true },
+  ingresos_egresos: { titulo: "Ingresos y egresos", dinero: true },
+  valor_inventario: { titulo: "Valor del inventario", dinero: true },
+};
+
+const NOMBRES_CLAVE = {
+  tienda_fisica: "Tienda física",
+  tienda_web: "Tienda web",
+  efectivo: "Efectivo",
+  tarjeta: "Tarjeta",
+  qr: "QR",
+  total: "Total",
+  ingresos: "Ingresos",
+  egresos: "Egresos",
+  disponible: "Disponible",
+  ajustes: "Ajustes",
+  pendiente: "Pendiente",
+  aprobada: "Aprobada",
+  en_orden: "En orden",
+  recibida: "Recibida",
+  rechazada: "Rechazada",
+  emitida: "Emitida",
+  cancelada: "Cancelada",
+  nombre: "Producto",
+  productoId: "Id",
+  valor: "Valor",
+};
+
+export function nombreClave(clave) {
+  if (NOMBRES_CLAVE[clave]) return NOMBRES_CLAVE[clave];
+  const t = String(clave).replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}

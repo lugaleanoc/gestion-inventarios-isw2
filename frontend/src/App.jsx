@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, borrarSesion, leerSesion, registrarAlExpirar } from "./api.js";
 import Acceso from "./pantallas/Acceso.jsx";
 import Configuracion from "./pantallas/Configuracion.jsx";
+import Dashboard from "./pantallas/Dashboard.jsx";
 import Inicio from "./pantallas/Inicio.jsx";
 import Inventario from "./pantallas/Inventario.jsx";
 import Proveedores from "./pantallas/Proveedores.jsx";
@@ -17,7 +18,7 @@ const MENU = [
   { id: "inventario", titulo: "Inventario", pantalla: Inventario },
   { id: "ventas", titulo: "Ventas y balance", pantalla: Ventas },
   { id: "reposicion", titulo: "Reposición", pantalla: Reposicion },
-  { id: "dashboard", titulo: "Dashboard", etapa: 6 },
+  { id: "dashboard", titulo: "Dashboard", pantalla: Dashboard },
 ];
 
 export default function App() {

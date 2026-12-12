@@ -203,3 +203,15 @@ button {
 .item-venta .pequeno { margin-bottom: 12px; }
 .item-venta .campo { margin-bottom: 12px; }
 @media (max-width: 760px) { .item-venta { grid-template-columns: 1fr; } }
+
+/* Etapa 6: reportes y dashboard */
+.meta-reporte { margin: 4px 0 12px; }
+.etiqueta.ok { color: var(--ok); }
+.tabla.pares th { text-align: left; font-weight: 500; color: var(--suave, #5b6575); width: 45%; background: transparent; }
+.tabla.pares td { text-align: right; }
+.panel-metrica { margin-bottom: 16px; }
+.panel-metrica h3 { margin-top: 0; }
+.rejilla.tres { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.tabla.pares { width: 100%; }
+.tabla.pares th { white-space: nowrap; }
+.tabla.pares tr:last-child th, .tabla.pares tr:last-child td { border-bottom: none; }
