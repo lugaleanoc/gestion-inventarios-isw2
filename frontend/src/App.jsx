@@ -3,6 +3,7 @@ import { api, borrarSesion, leerSesion, registrarAlExpirar } from "./api.js";
 import Acceso from "./pantallas/Acceso.jsx";
 import Configuracion from "./pantallas/Configuracion.jsx";
 import Inicio from "./pantallas/Inicio.jsx";
+import Inventario from "./pantallas/Inventario.jsx";
 import Proveedores from "./pantallas/Proveedores.jsx";
 
 // Cada entrada del menú es una pantalla. Las que aún no existen llevan el número
@@ -11,7 +12,7 @@ const MENU = [
   { id: "inicio", titulo: "Inicio", pantalla: Inicio },
   { id: "configuracion", titulo: "Configuración", pantalla: Configuracion },
   { id: "proveedores", titulo: "Proveedores", pantalla: Proveedores },
-  { id: "inventario", titulo: "Inventario", etapa: 3 },
+  { id: "inventario", titulo: "Inventario", pantalla: Inventario },
   { id: "ventas", titulo: "Ventas y balance", etapa: 4 },
   { id: "reposicion", titulo: "Reposición", etapa: 5 },
   { id: "dashboard", titulo: "Dashboard", etapa: 6 },

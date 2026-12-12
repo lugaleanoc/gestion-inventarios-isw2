@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "../api.js";
 import { usarCarga } from "../usarCarga.js";
+import { usarProductos } from "../datos.js";
 import Aviso from "../componentes/Aviso.jsx";
 import Formulario from "../componentes/Formulario.jsx";
 import Mantenedor from "../componentes/Mantenedor.jsx";
@@ -56,15 +57,15 @@ function desdeFila(f) {
   };
 }
 
-const CAMPOS_ASOCIACION = [
-  { clave: "productoId", etiqueta: "Id del producto", tipo: "number", min: 1, requerido: true },
-  { clave: "precioCompra", etiqueta: "Precio de compra", tipo: "number", min: 0, paso: "any" },
-  { clave: "principal", etiqueta: "Es el proveedor principal de este producto", tipo: "casilla" },
-];
-
 function ProductosDelProveedor({ proveedor, alCerrar }) {
   const ruta = `/api/proveedores/${proveedor.proveedorId}/productos`;
   const { datos, error, recargar } = usarCarga(ruta);
+  const productos = usarProductos();
+  const camposAsociacion = [
+    { clave: "productoId", etiqueta: "Producto", requerido: true, opciones: productos.opciones },
+    { clave: "precioCompra", etiqueta: "Precio de compra", tipo: "number", min: 0, paso: "any" },
+    { clave: "principal", etiqueta: "Es el proveedor principal de este producto", tipo: "casilla" },
+  ];
   const [valores, setValores] = useState({ productoId: "", precioCompra: "", principal: false });
   const [mensaje, setMensaje] = useState(null);
   const [ocupado, setOcupado] = useState(false);
@@ -109,7 +110,7 @@ function ProductosDelProveedor({ proveedor, alCerrar }) {
       <Aviso>{error}</Aviso>
       <Tabla
         columnas={[
-          { titulo: "Producto", ver: (f) => f.productoId },
+          { titulo: "Producto", ver: (f) => productos.nombre(f.productoId) },
           { titulo: "Precio de compra", ver: (f) => f.precioCompra ?? "—" },
           { titulo: "Principal", ver: (f) => (f.principal ? "Sí" : "No") },
           { titulo: "Estado", ver: (f) => (f.activo ? "Activo" : "Quitado") },
@@ -126,7 +127,7 @@ function ProductosDelProveedor({ proveedor, alCerrar }) {
       />
       <h4>Asociar un producto</h4>
       <Formulario
-        campos={CAMPOS_ASOCIACION}
+        campos={camposAsociacion}
         valores={valores}
         alCambiar={(k, v) => setValores({ ...valores, [k]: v })}
         alEnviar={asociar}

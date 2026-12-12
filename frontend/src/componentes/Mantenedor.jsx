@@ -29,6 +29,7 @@ export default function Mantenedor({
   permitirEditar = true,
   permitirBaja = true,
   despuesDeCrear,
+  alCambiar,
   acciones,
 }) {
   const [verBajas, setVerBajas] = useState(false);
@@ -40,7 +41,7 @@ export default function Mantenedor({
   const [mensaje, setMensaje] = useState(null);
 
   const consulta = {};
-  if (filtroActivo && !verBajas) consulta.activo = true;
+  if (filtroActivo) consulta.activo = !verBajas;
   if (buscable && busqueda) consulta.q = busqueda;
   if (paginado) {
     consulta.pagina = pagina;
@@ -92,6 +93,7 @@ export default function Mantenedor({
       }
       setFormulario(null);
       recargar();
+      if (alCambiar) alCambiar();
     } catch (e) {
       setMensaje({ tipo: "error", texto: e.message });
     } finally {
@@ -106,6 +108,7 @@ export default function Mantenedor({
       await api(`${ruta}/${fila[idClave]}`, { metodo: "DELETE" });
       setMensaje({ tipo: "ok", texto: "Dado de baja." });
       recargar();
+      if (alCambiar) alCambiar();
     } catch (e) {
       setMensaje({ tipo: "error", texto: e.message });
     }
@@ -147,7 +150,7 @@ export default function Mantenedor({
                 setVerBajas(e.target.checked);
               }}
             />
-            <span>Ver también los dados de baja</span>
+            <span>Ver solo los dados de baja</span>
           </label>
         )}
       </div>

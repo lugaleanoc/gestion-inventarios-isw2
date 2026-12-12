@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api.js";
 import { usarCarga } from "../../usarCarga.js";
+import { fechaCorta } from "../../formato.js";
 import Aviso from "../../componentes/Aviso.jsx";
 import Formulario from "../../componentes/Formulario.jsx";
 
@@ -49,7 +50,7 @@ export default function Empresa() {
       <Aviso>{error}</Aviso>
       {datos && (
         <p className="suave">
-          NIT {datos.nit} · creada el {new Date(datos.fechaCreacion).toLocaleDateString("es-CO")}
+          NIT {datos.nit} · creada el {fechaCorta(datos.fechaCreacion)}
         </p>
       )}
       {mensaje && <Aviso tipo={mensaje.tipo}>{mensaje.texto}</Aviso>}

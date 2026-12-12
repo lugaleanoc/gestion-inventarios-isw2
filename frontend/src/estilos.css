@@ -188,3 +188,12 @@ button {
 .pequeno.peligro { color: var(--error); border-color: #f0c4bf; }
 
 .paginacion { display: flex; align-items: center; gap: 12px; margin-top: 14px; color: var(--suave); }
+
+/* Etapa 3: inventario */
+.filtros { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.filtro { min-width: 170px; margin: 0; }
+.resumen { background: #eaf1fd; border-radius: 6px; padding: 10px 12px; margin: 0 0 12px; }
+.separado { margin-top: 28px; }
+.indicador { display: flex; flex-direction: column; gap: 6px; }
+.indicador strong { font-size: 1.5rem; }
+.rejilla.dos { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); margin-top: 16px; }

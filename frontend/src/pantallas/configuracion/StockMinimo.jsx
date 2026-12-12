@@ -1,17 +1,18 @@
 import { useState } from "react";
 import { api } from "../../api.js";
 import { usarCarga } from "../../usarCarga.js";
+import { usarProductos } from "../../datos.js";
 import Aviso from "../../componentes/Aviso.jsx";
 import Formulario from "../../componentes/Formulario.jsx";
 import Tabla from "../../componentes/Tabla.jsx";
 
-const CAMPOS = [
-  { clave: "productoId", etiqueta: "Id del producto", tipo: "number", min: 1, requerido: true },
-  { clave: "stockMinimo", etiqueta: "Stock mínimo", tipo: "number", min: 0, requerido: true },
-];
-
 export default function StockMinimo() {
   const { datos, error, recargar } = usarCarga("/api/configuracion/stock-minimo");
+  const productos = usarProductos();
+  const campos = [
+    { clave: "productoId", etiqueta: "Producto", requerido: true, opciones: productos.opciones },
+    { clave: "stockMinimo", etiqueta: "Stock mínimo", tipo: "number", min: 0, requerido: true },
+  ];
   const [valores, setValores] = useState({ productoId: "", stockMinimo: "" });
   const [mensaje, setMensaje] = useState(null);
   const [ocupado, setOcupado] = useState(false);
@@ -42,7 +43,7 @@ export default function StockMinimo() {
           Los productos sin valor propio usan el de la empresa (pestaña Empresa).
         </p>
         <Formulario
-          campos={CAMPOS}
+          campos={campos}
           valores={valores}
           alCambiar={(k, v) => setValores({ ...valores, [k]: v })}
           alEnviar={guardar}
@@ -53,7 +54,7 @@ export default function StockMinimo() {
       <Aviso>{error}</Aviso>
       <Tabla
         columnas={[
-          { titulo: "Producto", ver: (f) => f.productoId },
+          { titulo: "Producto", ver: (f) => productos.nombre(f.productoId) },
           { titulo: "Stock mínimo", ver: (f) => f.stockMinimo },
           { titulo: "Origen", ver: (f) => (f.origen === "producto" ? "Propio" : "Por defecto") },
         ]}
