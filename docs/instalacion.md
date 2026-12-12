@@ -167,6 +167,11 @@ Devuelve una URL como `http://127.0.0.1:52431`. Esa es la que reemplaza a
 `http://localhost:8080` en la colección de Postman y en el recorrido de la
 demo del README.
 
+Con el driver de Docker, ese comando abre un túnel y **se queda ocupando la
+terminal**: hay que dejarlo corriendo en una ventana aparte y trabajar en otra.
+Si se cierra, la URL deja de servir y hay que volver a pedirla; el puerto
+cambia cada vez.
+
 El primer paso siempre es registrar la empresa, porque el sistema arranca
 sin datos:
 

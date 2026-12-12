@@ -1,157 +1,160 @@
 # JAK Inventory
 
-Sistema de gestión de inventarios con arquitectura de microservicios.
-Proyecto Ingeniería de Software II.
+Sistema de gestión de inventarios para empresas con varios locales y tienda
+web, construido como ocho microservicios que se comunican por REST y se
+despliegan en Kubernetes.
 
-**Equipo 6:** Jasmin Camila Gutierrez Maya · Luz Amanda Galeano Ceballos ·
-Kevvin Estiben Hernandez Jaramillo
-
----
+Todo se hace desde la consola. No hay interfaz gráfica: el sistema es una API,
+y la demo se recorre con `curl`.
 
 ## Qué hay dentro
 
-Siete microservicios, cada uno con su propia base de datos, más un API
-Gateway construido por el equipo que es la única puerta de entrada al
-sistema.
+Ocho microservicios, cada uno con su base de datos y su contrato OpenAPI:
 
-| Microservicio | Qué hace | Responsable |
-|---|---|---|
-| **API Gateway** | Única entrada. Valida el token y enruta hacia los demás | Kevin |
-| Configuración | Empresas, locales, stock mínimo y alertas | Jasmin |
-| Inventario | Productos, categorías, bodegas, existencias y kardex | Amanda |
-| Reposición | Solicitudes de compra, órdenes y recepción de mercancía | Amanda |
-| Ventas | Registro de ventas por local y canal | Jasmin |
-| Balance Diario | Ingresos y egresos por local | Jasmin |
-| Proveedores | Proveedores y qué productos surte cada uno | Kevin |
-| Reportes | Dashboard e informes | Kevin |
-
-**Solo el Gateway se expone hacia afuera**, en el puerto 8080. Los demás
-servicios únicamente son alcanzables desde la red interna de Docker, así que
-no hay forma de saltarse el Gateway (RNF09).
-
----
+| Servicio | Qué hace |
+|---|---|
+| **API Gateway** | Único punto de entrada. Login, tokens JWT, usuarios y roles |
+| **Configuración** | Empresas, locales, stock mínimo y alertas de cada empresa |
+| **Inventario** | Productos, categorías, bodegas, existencias y kardex |
+| **Reposición** | Solicitudes de reposición, aprobación, órdenes y recepción |
+| **Proveedores** | Proveedores y qué productos surte cada uno |
+| **Ventas** | Ventas de local físico y tienda web, con canal y medio de pago |
+| **Balance Diario** | Ingresos y egresos por local y medio de pago |
+| **Reportes** | Dashboard y reportes, con caché propia |
 
 ## Requisitos
 
-- Docker y Docker Compose
-- Python 3 con `requests` (`pip install requests`), solo para las pruebas
-
-Comprueba que están:
-
-```bash
-docker --version
-docker compose version
-python3 --version
-```
-
-Si `docker` pide permisos, córrelo con `sudo` delante, o agrégate al grupo
-una sola vez y vuelve a entrar a la sesión:
+- Docker
+- minikube
+- kubectl
 
 ```bash
-sudo usermod -aG docker $USER
+docker --version && minikube version && kubectl version --client
 ```
+
+El clúster necesita unos 6 GB de memoria libre. El manual completo, con la
+sección de qué hacer si algo falla, está en
+[`docs/instalacion.md`](docs/instalacion.md).
 
 ---
 
 ## 1. Levantar todo el sistema
 
-Desde la raíz del repositorio:
-
 ```bash
-docker compose up -d --build
+minikube start --cpus=4 --memory=6144
+minikube addons enable metrics-server
 ```
 
-La primera vez tarda varios minutos porque construye las ocho imágenes. Las
-siguientes son cuestión de segundos.
-
-`-d` deja todo corriendo en segundo plano y te devuelve la terminal.
-
-Comprueba que los once contenedores están arriba:
+**Construir las imágenes dentro de minikube.** minikube tiene su propio Docker
+y no ve las imágenes del computador; si se salta este paso, los pods quedan en
+`ErrImagePull`.
 
 ```bash
-docker compose ps
+eval $(minikube docker-env)                                               # Linux, macOS, Git Bash
+& minikube -p minikube docker-env --shell powershell | Invoke-Expression  # Windows PowerShell
 ```
 
-Todos deben decir `running`. Las bases de datos además deben decir
-`healthy`. Si alguno dice `restarting`, salta a la sección de problemas.
-
----
-
-## 2. Comprobar que funciona
-
-### El Gateway responde
+En **esa misma terminal**, desde la raíz del repositorio:
 
 ```bash
-curl http://localhost:8080/health
-```
-
-Debe responder algo como `{"servicio":"gateway","estado":"ok"}`.
-
-### Cada microservicio responde por dentro
-
-Como no publican puertos, se les pregunta desde dentro de su propio
-contenedor:
-
-```bash
-for s in configuracion inventario reposicion ventas balance proveedores reportes; do
-  printf "%-16s " "$s"
-  docker compose exec -T $s python -c "import urllib.request;print(urllib.request.urlopen('http://localhost:8000/health').read().decode())"
+for s in gateway configuracion inventario reposicion ventas balance proveedores reportes; do
+  docker build -t jak/$s:1.0 services/$s
 done
 ```
 
-Los siete deben responder `"estado":"ok"`. **Este comando es buen material
-para la demo**: demuestra de un golpe que los siete están sanos y que no son
-accesibles desde afuera.
+En PowerShell:
 
-### Ver los logs
-
-```bash
-docker compose logs -f inventario     # uno en concreto, en vivo
-docker compose logs --tail=50         # las últimas líneas de todos
+```powershell
+foreach ($s in "gateway","configuracion","inventario","reposicion","ventas","balance","proveedores","reportes") {
+  docker build -t "jak/${s}:1.0" "services/$s"
+}
 ```
 
-Los logs salen en JSON, una línea por petición, con `servicio`, `nivel`,
-`mensaje` y `requestId` (RNF10).
+**Aplicar los manifiestos**, por niveles de dependencia:
+
+```bash
+kubectl apply -f k8s/base/            # namespace
+kubectl apply -f k8s/mysql/           # base de datos y su volumen
+
+kubectl apply -f k8s/configuracion/   # no llaman a nadie
+kubectl apply -f k8s/balance/
+kubectl apply -f k8s/proveedores/
+
+kubectl apply -f k8s/inventario/      # llaman a los anteriores
+kubectl apply -f k8s/reposicion/
+
+kubectl apply -f k8s/ventas/
+kubectl apply -f k8s/reportes/
+
+kubectl apply -f k8s/gateway/         # la entrada, y el HPA
+```
+
+La primera vez MySQL tarda cerca de un minuto en crear las ocho bases. Mientras
+tanto los demás pods se quedan en `Init:0/1`: cada uno espera a que la base
+acepte conexiones. Es lo esperado.
+
+## 2. Comprobar que funciona
+
+```bash
+kubectl get pods -n jak-inventory
+```
+
+Los nueve deben decir `Running`. Para seguir el arranque en vivo:
+
+```bash
+kubectl get pods -n jak-inventory -w
+```
+
+**La URL de entrada.** Solo el Gateway es alcanzable desde fuera:
+
+```bash
+minikube service gateway-service -n jak-inventory --url
+```
+
+Con el driver de Docker ese comando abre un túnel y **se queda ocupando la
+terminal**: déjalo corriendo en una ventana aparte y copia la URL. En la
+terminal donde vas a trabajar:
+
+```bash
+URL=http://127.0.0.1:XXXXX      # la que imprimió el comando
+curl -s $URL/health
+```
+
+Debe responder `{"servicio": "gateway", "estado": "ok"}`.
+
+**Que los demás no respondan desde fuera es parte de la prueba.** Desde dentro
+del clúster sí responden:
+
+```bash
+kubectl run prueba --rm -it --image=busybox:1.36 -n jak-inventory \
+  --restart=Never -- wget -qO- http://inventario-service:8000/health
+```
+
+## 3. Ver los logs
+
+```bash
+kubectl logs -f deployment/gateway-service -n jak-inventory
+kubectl logs deployment/inventario-service -n jak-inventory --tail=40
+```
 
 ---
 
-## 3. Prueba automática de todo el sistema
+## 4. El guion de la demo
 
-La forma más rápida de saber si todo está bien:
-
-```bash
-python3 tools/smoke_test.py --gateway http://localhost:8080
-```
-
-Crea una empresa, hace login y recorre el sistema de punta a punta. Si
-termina sin fallos, los ocho servicios están hablando entre sí.
-
-Cada microservicio tiene además su propia prueba de lógica, que corre sin
-Docker y sin los demás servicios:
-
-```bash
-cd services/inventario && python3 pruebas/prueba_humo.py
-cd services/reposicion && python3 pruebas/prueba_humo.py
-```
-
----
-
-## 4. Recorrido completo: el guion de la demo
-
-Todo esto se hace desde la consola, contra `http://localhost:8080`. Cada
-paso deja ver una parte distinta del sistema.
+Once pasos, todos desde la consola contra `$URL`. Cada uno enseña una parte
+distinta del sistema. El recorrido completo toma unos ocho minutos.
 
 ### Paso 1 — Registrar la empresa y entrar
 
 ```bash
-curl -s -X POST http://localhost:8080/api/empresas/registro \
+curl -s -X POST $URL/api/empresas/registro \
   -H "Content-Type: application/json" \
   -d '{"nombreEmpresa":"JAK Demo","nit":"900123456",
        "administrador":{"nombre":"Amanda","correo":"admin@jak.co","contrasena":"Clave1234"}}'
 ```
 
 ```bash
-TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/login \
+TOKEN=$(curl -s -X POST $URL/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"correo":"admin@jak.co","contrasena":"Clave1234"}' \
   | python3 -c "import sys,json;print(json.load(sys.stdin)['token'])")
@@ -162,35 +165,34 @@ echo $TOKEN
 A partir de aquí todas las peticiones llevan `-H "Authorization: Bearer $TOKEN"`.
 
 **Qué mostrar:** el token es lo único que viaja desde afuera. El Gateway lo
-valida y hacia adentro reenvía solo tres cabeceras con la empresa, el
-usuario y el rol.
+valida y hacia adentro reenvía solo tres cabeceras con la empresa, el usuario y
+el rol; el token no sigue de largo.
 
 ### Paso 2 — El Gateway bloquea las rutas internas
 
 ```bash
-curl -i -X POST http://localhost:8080/api/inventario/stock/descuentos \
+curl -i -X POST $URL/api/inventario/stock/descuentos \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"ventaId":1,"items":[]}'
 ```
 
-Debe responder **403**. Esa ruta solo la puede llamar el servicio de Ventas
-por la red interna. Es la demostración de que el Gateway no es solo un
-reenviador.
+Debe responder **403 SIN_PERMISO**. Esa ruta solo la llama Ventas por la red
+interna. Es la demostración de que el Gateway no es un simple reenviador.
 
 ### Paso 3 — Configuración: crear un local
 
 ```bash
-curl -s -X POST http://localhost:8080/api/configuracion/locales \
+curl -s -X POST $URL/api/configuracion/locales \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"nombre":"Local Centro","ciudad":"Manizales"}'
 ```
 
-Anota el `localId` que devuelve.
+Anota el `localId`.
 
 ### Paso 4 — Proveedores: crear un proveedor
 
 ```bash
-curl -s -X POST http://localhost:8080/api/proveedores \
+curl -s -X POST $URL/api/proveedores \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"nombre":"Papelera del Eje","nit":"800999111"}'
 ```
@@ -200,43 +202,43 @@ Anota el `proveedorId`.
 ### Paso 5 — Inventario: categoría, bodega y producto
 
 ```bash
-curl -s -X POST http://localhost:8080/api/inventario/categorias \
+curl -s -X POST $URL/api/inventario/categorias \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"nombre":"Cuadernos"}'
 
-curl -s -X POST http://localhost:8080/api/inventario/bodegas \
+curl -s -X POST $URL/api/inventario/bodegas \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"nombre":"Bodega principal","localId":1}'
 
-curl -s -X POST http://localhost:8080/api/inventario/productos \
+curl -s -X POST $URL/api/inventario/productos \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"codigo":"CUA-100","nombre":"Cuaderno 100 hojas","categoriaId":1,
        "unidadMedida":"unidad","precio":12500,"proveedorId":1}'
 ```
 
-**Qué mostrar:** al crear el producto, Inventario llama a Proveedores por
-REST para comprobar que ese proveedor existe, porque está en otra base de
-datos y MySQL no puede verificarlo.
+**Qué mostrar:** al crear el producto, Inventario llama a Proveedores por REST
+para comprobar que ese proveedor existe. Está en otra base de datos y MySQL no
+puede verificarlo con una llave foránea.
 
 ### Paso 6 — Entrada de mercancía y kardex
 
 ```bash
-curl -s -X POST http://localhost:8080/api/inventario/movimientos \
+curl -s -X POST $URL/api/inventario/movimientos \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"tipo":"entrada","productoId":1,"bodegaId":1,"cantidad":12,
        "motivo":"Compra inicial"}'
 
-curl -s "http://localhost:8080/api/inventario/movimientos?productoId=1" \
+curl -s "$URL/api/inventario/movimientos?productoId=1" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-**Qué mostrar:** cada movimiento queda con quién lo hizo y cuándo, y el
-kardex no se edita ni se borra nunca (RNF20).
+**Qué mostrar:** cada movimiento queda con quién lo hizo y cuándo, y el kardex
+no se edita ni se borra nunca (RNF20).
 
 ### Paso 7 — Fijar el stock mínimo
 
 ```bash
-curl -s -X PUT http://localhost:8080/api/configuracion/stock-minimo/1 \
+curl -s -X PUT $URL/api/configuracion/stock-minimo/1 \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"stockMinimo":10}'
 ```
@@ -244,7 +246,7 @@ curl -s -X PUT http://localhost:8080/api/configuracion/stock-minimo/1 \
 ### Paso 8 — Una venta que recorre tres servicios
 
 ```bash
-curl -s -X POST http://localhost:8080/api/ventas \
+curl -s -X POST $URL/api/ventas \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"localId":1,"bodegaId":1,"canal":"tienda_fisica","medioPago":"efectivo",
        "items":[{"productoId":1,"cantidad":5}]}'
@@ -253,23 +255,23 @@ curl -s -X POST http://localhost:8080/api/ventas \
 Esa sola petición hace tres cosas:
 
 ```bash
-curl -s "http://localhost:8080/api/inventario/stock/productos/1" \
+curl -s "$URL/api/inventario/stock/productos/1" \
   -H "Authorization: Bearer $TOKEN"          # el stock bajó de 12 a 7
 
-curl -s "http://localhost:8080/api/balance/diario?localId=1" \
+curl -s "$URL/api/balance/diario?localId=1" \
   -H "Authorization: Bearer $TOKEN"          # el ingreso quedó registrado
 
-curl -s http://localhost:8080/api/inventario/alertas \
+curl -s $URL/api/inventario/alertas \
   -H "Authorization: Bearer $TOKEN"          # 7 está bajo el mínimo de 10
 ```
 
 ### Paso 9 — El sistema reacciona solo
 
-Al quedar bajo el mínimo, Inventario le avisó a Reposición **sin que nadie
-lo pidiera**:
+Al quedar bajo el mínimo, Inventario le avisó a Reposición **sin que nadie lo
+pidiera**:
 
 ```bash
-curl -s http://localhost:8080/api/reposicion/solicitudes \
+curl -s $URL/api/reposicion/solicitudes \
   -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -277,142 +279,106 @@ Debe haber una solicitud `pendiente` de origen `automatica`, creada por
 `inventario`. Es el momento más vistoso de la demo.
 
 ```bash
-curl -s -X POST http://localhost:8080/api/reposicion/solicitudes/1/aprobacion \
+curl -s -X POST $URL/api/reposicion/solicitudes/1/aprobacion \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{}'
 
-curl -s -X POST http://localhost:8080/api/reposicion/ordenes \
+curl -s -X POST $URL/api/reposicion/ordenes \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"solicitudId":1}'
 
-curl -s -X POST http://localhost:8080/api/reposicion/ordenes/1/recepcion \
+curl -s -X POST $URL/api/reposicion/ordenes/1/recepcion \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
   -d '{"bodegaId":1,"cantidadRecibida":30}'
 
-curl -s "http://localhost:8080/api/inventario/stock/productos/1" \
+curl -s "$URL/api/inventario/stock/productos/1" \
   -H "Authorization: Bearer $TOKEN"          # el stock subió a 37
 ```
 
 El círculo se cierra: una venta terminó en una orden de compra recibida.
 
-### Paso 10 — Reportes y aislamiento de fallos
+### Paso 10 — Aislamiento de fallos
 
 ```bash
-curl -s http://localhost:8080/api/reportes/dashboard \
-  -H "Authorization: Bearer $TOKEN"
+curl -s $URL/api/reportes/dashboard -H "Authorization: Bearer $TOKEN"
 ```
 
-Ahora se apaga un servicio y se vuelve a pedir el reporte:
+Ahora se apaga Balance Diario bajando sus réplicas a cero:
 
 ```bash
-docker compose stop balance
+kubectl scale deployment balance-service --replicas=0 -n jak-inventory
+kubectl get pods -n jak-inventory | grep balance      # ya no hay ninguno
 
-curl -s http://localhost:8080/api/reportes/dashboard \
-  -H "Authorization: Bearer $TOKEN"
+curl -s $URL/api/reportes/dashboard -H "Authorization: Bearer $TOKEN"
 ```
 
-Responde igual, con el campo `fuentesNoDisponibles` indicando que Balance no
-contestó. **La caída de un servicio no tumba el sistema** (RNF18).
+Responde igual, con `fuentesNoDisponibles` indicando que Balance no contestó.
+**La caída de un servicio no crítico no tumba el sistema** (RNF18).
 
 ```bash
-docker compose start balance
+kubectl scale deployment balance-service --replicas=2 -n jak-inventory
 ```
 
-### Paso 11 — Escalar un servicio
+### Paso 11 — Escalar
+
+A mano, cualquier servicio:
 
 ```bash
-docker compose up -d --scale inventario=3
-docker compose ps
+kubectl scale deployment inventario-service --replicas=4 -n jak-inventory
+kubectl get pods -n jak-inventory -w
 ```
 
-Tres copias de Inventario atendiendo, sin tocar a los demás (RNF05).
+Cuatro copias de Inventario atendiendo, y el Service repartiendo entre ellas
+sin que nadie reconfigure nada (RNF05).
+
+Y automático, sobre el Gateway:
 
 ```bash
-docker compose up -d --scale inventario=1
+kubectl get hpa -n jak-inventory
+```
+
+Sube de 2 a 6 réplicas cuando la CPU pasa del 70 %.
+
+```bash
+kubectl scale deployment inventario-service --replicas=2 -n jak-inventory
 ```
 
 ---
 
-## 5. Ver la documentación de las APIs
+## 5. Los contratos de las APIs
 
 Cada servicio publica su contrato OpenAPI en `/docs`, pero como no están
-expuestos hay que abrirles el puerto. Para eso está el archivo de apoyo:
+expuestos hay que abrirle el puerto a uno por un momento:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.pruebas.yml up -d
+kubectl port-forward deployment/inventario-service 8001:8000 -n jak-inventory
 ```
 
-| Servicio | Swagger |
-|---|---|
-| Inventario | http://localhost:8001/docs/ |
-| Reposición | http://localhost:8002/docs/ |
-| Configuración | http://localhost:8003/docs/ |
-| Ventas | http://localhost:8004/docs/ |
-| Balance Diario | http://localhost:8005/docs/ |
-
-Los contratos en texto están en `docs/api/`.
-
-Para volver a la configuración normal, sin puertos abiertos:
-
-```bash
-docker compose down && docker compose up -d
-```
-
----
+Y abrir `http://localhost:8001/docs/`. Los ocho archivos también están en
+[`docs/api/`](docs/api/).
 
 ## 6. Apagar
 
 ```bash
-docker compose down        # apaga todo, conserva los datos
-docker compose down -v     # apaga y BORRA las bases de datos
+kubectl delete namespace jak-inventory    # borra todo lo del proyecto
+minikube stop                             # conserva el clúster para la próxima
 ```
-
----
 
 ## 7. Pruebas de rendimiento
 
-Cada integrante tiene las suyas en `perf-tests/<nombre>/`, con su plan, su
-locustfile y sus resultados. Las instrucciones están en el README de cada
-carpeta, por ejemplo `perf-tests/amanda/README.md`.
-
----
+Cada integrante tiene las suyas en `perf-tests/<nombre>/`, con su plan, sus
+scripts, sus resultados y su análisis. Se ejecutan en Docker Compose, no en
+Kubernetes, para que la comparación antes/después sea entre iguales.
 
 ## 8. Si algo falla
 
-**Un contenedor dice `restarting`.** Mira por qué:
+El detalle está en [`docs/instalacion.md`](docs/instalacion.md). Lo más común:
 
-```bash
-docker compose logs --tail=40 <servicio>
-```
-
-**El puerto 8080 está ocupado.** Mira quién lo tiene con
-`sudo lsof -i :8080`, o cambia el puerto del Gateway en `docker-compose.yml`
-por `"8081:8000"`.
-
-**Un servicio no encuentra su base de datos.** Suele ser que la base todavía
-no terminó de arrancar. Espera unos segundos y revisa `docker compose ps`:
-las bases deben decir `healthy`.
-
-**Cambié código y no se ve el cambio.** Hay que reconstruir la imagen:
-
-```bash
-docker compose up -d --build <servicio>
-```
-
-**Quiero empezar de cero.**
-
-```bash
-docker compose down -v
-docker compose up -d --build
-```
-
-**Un script `.sh` no corre en Linux** y dice `bad interpreter` o termina en
-`^M`: el archivo quedó con finales de línea de Windows. Se arregla con:
-
-```bash
-sed -i 's/\r$//' tools/levantar_local.sh tools/apagar_local.sh
-```
-
----
+| Síntoma | Causa |
+|---|---|
+| `ErrImagePull` | Las imágenes se construyeron fuera de minikube. Repetir el paso del `docker-env` y reconstruir |
+| `Init:0/1` por más de tres minutos | El pod no alcanza a MySQL: `kubectl logs <pod> -c esperar-mysql -n jak-inventory` |
+| `CrashLoopBackOff` con `Access denied` | Un nombre de variable del ConfigMap no coincide con el que lee el servicio |
+| El `curl` no conecta | El túnel de `minikube service` se cerró. Volver a abrirlo y copiar la URL nueva |
 
 ## Estructura del repositorio
 
@@ -420,7 +386,7 @@ sed -i 's/\r$//' tools/levantar_local.sh tools/apagar_local.sh
 services/<servicio>/        código, Dockerfile y pruebas de cada microservicio
 docs/api/                   los ocho contratos OpenAPI
 docs/postman/               colección de Postman
-docs/arquitectura.md        arquitectura del sistema
+docs/arquitectura.md        arquitectura final del sistema
 docs/instalacion.md         manual de instalación en Kubernetes
 k8s/base/                   el namespace jak-inventory
 k8s/mysql/                  el servidor MySQL compartido y su volumen
