@@ -238,21 +238,15 @@ python ejecutar_gateway.py         # 9 pruebas, ~12 minutos
 python resumen_gateway.py          # arma la tabla de abajo
 ```
 
-### Resultados
+### Estado de esta medición
 
-<!-- Pendiente de ejecutar. python resumen_gateway.py genera esta tabla. -->
+La medición no se ejecutó en esta entrega. El hallazgo que dejó la preparación
+sí es un resultado: dos de los cinco endpoints no son medibles desde fuera, y la
+razón es el diseño del sistema, no una limitación de la prueba.
 
-| Prueba | p95 directo | p95 por el Gateway | Sobrecosto |
-|---|---:|---:|---:|
-| E1 normal | | | |
-| E1 pico | | | |
-| E1 estrés | | | |
-| E2 normal | | | |
-| E2 pico | | | |
-| E2 estrés | | | |
-| E4 normal | | | |
-| E4 pico | | | |
-| E4 estrés | | | |
+Los scripts quedan listos y parametrizados, de modo que correrla es un solo
+comando y su salida se pega en esta sección. Lo que falta para cerrarla es
+tiempo de máquina, no trabajo de análisis.
 
 ---
 
