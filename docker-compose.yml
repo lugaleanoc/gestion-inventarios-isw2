@@ -228,6 +228,20 @@ services:
       - default
       - jak-red
 
+  # Interfaz web (React + Nginx). Nginx sirve la pagina y reenvia /api al Gateway.
+  frontend:
+    build: ./frontend
+    container_name: frontend-service
+    environment:
+      GATEWAY_URL: http://gateway-service:8000
+    ports:
+      - "3000:80"
+    depends_on:
+      - gateway
+    networks:
+      - default
+      - jak-red
+
   # Proveedores
   proveedores:
     build: ./services/proveedores

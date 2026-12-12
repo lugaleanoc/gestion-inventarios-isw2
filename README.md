@@ -404,3 +404,46 @@ tools/                      utilidades: prueba de humo del sistema, generador
 docker-compose.yml          levanta todo el sistema
 docker-compose.pruebas.yml  abre puertos, solo para medir y ver los Swagger
 ```
+
+## Interfaz web
+
+La interfaz es una aplicación React (Vite) que se sirve con Nginx. Nginx entrega las páginas y reenvía todo lo que empieza por `/api` al API Gateway, así que el navegador siempre habla con un solo origen y no hace falta configurar CORS.
+
+### Cómo levantarla
+
+```bash
+docker compose up -d --build
+```
+
+Cuando `docker compose ps` muestre los 12 contenedores sanos, abrir http://localhost:3000.
+
+En un sistema nuevo no hay usuarios: en la pantalla de acceso se usa la pestaña de registrar empresa, que crea la empresa y su administrador y entra directamente.
+
+### Qué incluye
+
+| Sección | Qué se puede hacer |
+|---|---|
+| Configuración | Datos de la empresa, locales, usuarios, tiendas web, stock mínimo, alertas y métricas del dashboard |
+| Proveedores | Alta, edición y baja de proveedores; productos que surte cada uno |
+| Inventario | Productos, categorías, bodegas, stock, movimientos (kardex) y alertas e indicadores |
+| Ventas y balance | Registrar ventas, lista y resumen, balance diario, movimientos de caja con ajustes y reporte por período |
+| Reposición | Solicitudes (aprobar, rechazar, crear manuales), órdenes de compra (generar, recibir, cancelar) y resumen |
+| Dashboard | Reportes de ventas, inventario, agotados, reposiciones y balance, y resumen por local |
+
+La interfaz muestra al usuario los errores que devuelve el sistema. Los permisos los decide el servidor según el rol (administrador, vendedor, encargado de bodega); la interfaz no los duplica.
+
+### Dashboard y caché
+
+Los reportes se guardan en caché unos 60 segundos. Cada pantalla indica si los datos vienen de la caché y tiene el botón **Actualizar ahora** para pedirlos de nuevo. Si un servicio no responde, el reporte se entrega igual con lo disponible y se avisa cuál servicio falló (aislamiento de fallos, RNF18).
+
+### Desarrollo
+
+Para trabajar en la interfaz con recarga automática, sin reconstruir la imagen (requiere Node 20):
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Se abre en http://localhost:5173 y reenvía `/api` al Gateway en `http://localhost:8080` (se cambia con la variable `GATEWAY_URL`). El detalle está en `frontend/README.md`.

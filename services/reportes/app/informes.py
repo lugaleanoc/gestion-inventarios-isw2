@@ -47,7 +47,7 @@ def sumar_totales(items):
 
 def por_estado(datos):
     if isinstance(datos, dict):
-        for clave in ("porEstado", "conteo", "estados"):
+        for clave in ("porEstado", "conteo", "estados", "solicitudes"):
             if isinstance(datos.get(clave), dict):
                 return {k: v for k, v in datos[clave].items() if es_numero(v)}
         return {k: v for k, v in datos.items() if es_numero(v)}
