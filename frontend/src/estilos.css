@@ -197,3 +197,9 @@ button {
 .indicador { display: flex; flex-direction: column; gap: 6px; }
 .indicador strong { font-size: 1.5rem; }
 .rejilla.dos { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); margin-top: 16px; }
+
+/* Etapa 4: ventas y balance */
+.item-venta { display: grid; grid-template-columns: 1fr 140px auto; gap: 12px; align-items: end; }
+.item-venta .pequeno { margin-bottom: 12px; }
+.item-venta .campo { margin-bottom: 12px; }
+@media (max-width: 760px) { .item-venta { grid-template-columns: 1fr; } }
