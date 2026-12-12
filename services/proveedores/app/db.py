@@ -1,4 +1,5 @@
 import sqlite3
+import threading
 
 from flask import current_app, g
 
@@ -44,10 +45,31 @@ def _conectar(cfg):
         raise DBNoDisponible(str(exc)) from exc
 
 
+_local = threading.local()
+
+
+def _conexion_reutilizable(cfg):
+    conn = getattr(_local, "conn", None)
+    if conn is not None:
+        try:
+            conn.ping(reconnect=True)
+            return conn
+        except Exception:
+            try:
+                conn.close()
+            except Exception:
+                pass
+            _local.conn = None
+    conn = _conectar(cfg)
+    _local.conn = conn
+    return conn
+
+
 class Conexion:
-    def __init__(self, conn, driver):
+    def __init__(self, conn, driver, reutilizable=False):
         self.conn = conn
         self.driver = driver
+        self.reutilizable = reutilizable
 
     def _sql(self, sql):
         return sql.replace("%s", "?") if self.driver == "sqlite" else sql
@@ -79,13 +101,22 @@ class Conexion:
         self.conn.rollback()
 
     def cerrar(self):
+        if self.reutilizable:
+            try:
+                self.conn.rollback()
+            except Exception:
+                _local.conn = None
+            return
         self.conn.close()
 
 
 def get_db():
     if "db" not in g:
         cfg = current_app.config["DB"]
-        g.db = Conexion(_conectar(cfg), cfg["driver"])
+        if cfg["driver"] == "mysql":
+            g.db = Conexion(_conexion_reutilizable(cfg), cfg["driver"], reutilizable=True)
+        else:
+            g.db = Conexion(_conectar(cfg), cfg["driver"])
     return g.db
 
 
