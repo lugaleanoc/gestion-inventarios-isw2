@@ -4,8 +4,10 @@ Sistema de gestión de inventarios para empresas con varios locales y tienda
 web, construido como ocho microservicios que se comunican por REST y se
 despliegan en Kubernetes.
 
-Todo se hace desde la consola. No hay interfaz gráfica: el sistema es una API,
-y la demo se recorre con `curl`.
+El sistema es una API: toda su funcionalidad se recorre desde la consola con
+`curl`, y así está escrito el guion de la demo. Incluye además una interfaz
+web que consume esa misma API a través del Gateway, descrita al final de este
+documento.
 
 ## Qué hay dentro
 
