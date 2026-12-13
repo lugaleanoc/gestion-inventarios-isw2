@@ -2,21 +2,56 @@
 
 Amanda Galeano · 15 pruebas (5 endpoints × 3 escenarios), RNF11.
 
-Este es el análisis oficial. Las notas de cada corrida por separado quedan
-en `resultados-1-proceso/` y `resultados-2-procesos/`, y los CSV de la
-corrida final en `resultados/`.
+En esta carpeta hay **tres corridas**, y conviene no confundirlas:
+
+| Carpeta | Qué es | Usuarios | Peticiones |
+|---|---|---|---|
+| `resultados/` | Las 15 pruebas oficiales, con los escenarios que acordó el equipo el 23/11 | 20 / 100 / 300 | 114.797 |
+| `resultados-1-proceso/` | El «antes» del experimento de procesos | 10 / 50 / 150 | 162.876 |
+| `resultados-2-procesos/` | El «después» del mismo experimento | 10 / 50 / 150 | 163.976 |
+
+El experimento se corrió con cargas más bajas que las oficiales, a propósito:
+lo que se compara es una configuración contra otra, y para eso las dos
+corridas tienen que ser iguales entre sí, no iguales a la medición oficial.
 
 ---
 
-## Los dos números, que no se contradicen
+## 1. Las 15 pruebas oficiales
 
-Hay dos cifras que circulan sobre el cambio de uno a dos procesos de
-Gunicorn, y las dos son correctas porque miden cosas distintas:
+**Las 15 cumplen el RNF06, con 0 % de errores en 114.797 peticiones.**
+Escenarios de 20, 100 y 300 usuarios, los acordados por el equipo.
+
+| Escenario | Peor p95 | Errores |
+|---|---:|---:|
+| Carga normal (20 usuarios) | 21 ms | 0 % |
+| Carga pico (100 usuarios) | 18 ms | 0 % |
+| Estrés (300 usuarios) | 490 ms | 0 % |
+
+El peor caso de todos es E3, el descuento de stock bajo estrés, con 490 ms:
+**cuatro veces por debajo** del límite de 2 segundos que exige el RNF06.
+
+---
+
+## 2. El experimento: uno contra dos procesos de Gunicorn
+
+Aparte de la medición oficial se hizo un experimento para decidir con cuántos
+procesos de Gunicorn dejar los servicios. Dos corridas completas de las 15
+pruebas, el 23 de noviembre, con 10/50/150 usuarios, 500 productos sembrados
+y la base vacía al empezar cada una. Entre las dos, **326.852 peticiones y
+ninguna falló**.
+
+| Escenario | Peor p95 (1 proceso) | Peor p95 (2 procesos) | Errores |
+|---|---:|---:|---:|
+| Carga normal (10 usuarios) | 23 ms | 22 ms | 0 % |
+| Carga pico (50 usuarios) | 20 ms | 23 ms | 0 % |
+| Estrés (150 usuarios) | 150 ms | 220 ms | 0 % |
+
+### Los dos números del resultado, que no se contradicen
 
 | Cifra | Qué mide |
 |---|---|
 | **El p95 mejoró en 12 de las 15 pruebas** | Comparación prueba por prueba. Mejoró en 12, se mantuvo en 1 y empeoró en 2. |
-| **El peor p95 pasó de 150 ms a 220 ms** | Solo el peor caso de todas: E3 (descuento de stock) bajo estrés. Es una de las 2 que empeoraron. |
+| **El peor p95 pasó de 150 ms a 220 ms** | Solo el peor caso de todas: E3 bajo estrés. Es una de las 2 que empeoraron. |
 
 No hay que escoger una. En la sustentación se dicen las dos juntas: *mejoró
 en 12 de 15, y empeoró justo donde más importaba, que es lo que llevó al
@@ -24,27 +59,8 @@ hallazgo principal.*
 
 ---
 
-## 1. Veredicto frente a los criterios
+## 3. Por qué se cambió el número de procesos
 
-**Las 15 pruebas cumplen, en las dos configuraciones.** Cero errores en las
-tres cargas, incluida la de estrés: entre las dos corridas se hicieron unas
-230.000 peticiones y ninguna falló.
-
-El RNF06 exige responder las consultas en menos de 2 segundos. El peor p95
-de todas las pruebas fue de 220 ms, nueve veces mejor que el límite.
-
-| Escenario | Peor p95 (1 proceso) | Peor p95 (2 procesos) | Errores |
-|---|---:|---:|---:|
-| Carga normal (20 usuarios) | 23 ms | 22 ms | 0 % |
-| Carga pico (100 usuarios) | 20 ms | 23 ms | 0 % |
-| Estrés (300 usuarios) | 150 ms | 220 ms | 0 % |
-
-Condiciones: 23 de noviembre de 2026, Inventario y Reposición con 500
-productos sembrados y la base vacía al empezar cada corrida.
-
----
-
-## 2. El experimento: por qué se cambió el número de procesos
 
 La primera corrida mostró que las lecturas no se degradaban con la carga y
 las escrituras sí. La explicación más probable era que **el contenedor
@@ -79,7 +95,7 @@ bajar de 150 ms a entre 30 y 60 ms.
 
 ---
 
-## 3. Resultado: mejoró en casi todo, menos donde se esperaba
+## 4. Resultado: mejoró en casi todo, menos donde se esperaba
 
 De las 15 pruebas, **el p95 mejoró en 12, se mantuvo en 1 y empeoró en 2.**
 Las dos que empeoraron son las dos de E3 con más carga.
@@ -107,7 +123,7 @@ Pero mirar solo el p95 de E3 engaña. La distribución completa:
 
 ---
 
-## 4. Hallazgo principal: el cuello de botella se movió
+## 5. Hallazgo principal: el cuello de botella se movió
 
 Es lo más valioso del ejercicio, y no es lo que se esperaba.
 
@@ -157,7 +173,7 @@ a nadie (E1, E2, E4) nunca pasaron de 138 ms en ninguna corrida.
 
 ---
 
-## 5. Decisión: se queda con dos procesos
+## 6. Decisión: se queda con dos procesos
 
 Aunque el p95 de E3 empeoró, la configuración de dos procesos es mejor:
 
@@ -178,7 +194,7 @@ todavía más, porque habría cuatro peleando por la misma fila en vez de dos.
 
 ---
 
-## 6. Lo que estas pruebas NO demostraron
+## 7. Lo que estas pruebas NO demostraron
 
 Hay que decirlo, porque un resultado donde todo pasa suele significar que no
 se apretó lo suficiente.
@@ -198,7 +214,7 @@ por encima de E1. La razón es que **500 productos son muy pocos**: recorrer
 
 ---
 
-## 7. Medición a través del API Gateway (Entrega 4)
+## 8. Medición a través del API Gateway (Entrega 4)
 
 Era uno de los pendientes de la Entrega 3: saber cuánto tiempo agrega el
 Gateway, ya que en producción ninguna petición llega directo al servicio.
@@ -250,7 +266,7 @@ tiempo de máquina, no trabajo de análisis.
 
 ---
 
-## 8. Lo que queda fuera del alcance de esta entrega
+## 9. Lo que queda fuera del alcance de esta entrega
 
 Estos pendientes de la Entrega 3 no se van a ejecutar, y se explican en la
 sustentación en lugar de dejarlos sin mencionar:
